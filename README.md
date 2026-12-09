@@ -57,3 +57,99 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Deploy
+
+Panduan ini untuk staging dan produksi. Perintah server tidak dijalankan sebagai bagian dari perubahan dokumentasi ini. Staging harus terpisah dari produksi dan dibatasi aksesnya. Pastikan `APP_DEBUG=false` di kedua lingkungan.
+
+### Prasyarat server
+
+- Siapkan server mengikuti [SOP rilis](docs/05-sop-perubahan-rilis.md), [SOP backup dan restore](docs/03-sop-backup-restore.md), serta baseline di `scripts/setup-server.sh`.
+- `setup-server.sh` adalah skrip penyiapan awal host, bukan bagian dari setiap deploy aplikasi. Skrip mengubah firewall dan konfigurasi SSH serta menghapus database MariaDB bernama `test`; tinjau dampaknya dan jalankan hanya saat penyiapan host yang memang direncanakan.
+- Pastikan PHP yang memenuhi `composer.json`, Composer, Git, Node.js, dan npm tersedia. `setup-server.sh` saat ini tidak memasang Composer, Node.js, atau npm.
+- Buat database dan akun aplikasi dengan hak minimum. Gunakan akun terpisah `portal_migrate` hanya untuk migrasi; jangan gunakan `root` atau `portal_migrate` sebagai akun aplikasi.
+- Siapkan `.env` di server dengan izin baca terbatas (misalnya pemilik `root`, grup `www-data`, mode `640`). Jangan commit atau menyalin `.env` ke repo.
+
+Saat ini `.env.production.example` tidak tersedia di repo portal; template produksi yang ditinjau berada di repo `portal-infra-kit`. Sebelum deploy, pastikan template tersebut tersedia melalui proses tim yang aman. Jangan mengganti `.env` server dengan `.env.example` lokal tanpa meninjau konfigurasi produksi.
+
+Variabel yang perlu ditetapkan pada `.env` server, tanpa nilai:
+
+```text
+APP_NAME
+APP_ENV
+APP_DEBUG
+APP_URL
+APP_KEY
+LOG_CHANNEL
+LOG_LEVEL
+LOG_DAILY_DAYS
+DB_CONNECTION
+DB_HOST
+DB_PORT
+DB_DATABASE
+DB_USERNAME
+DB_PASSWORD
+SESSION_DRIVER
+SESSION_LIFETIME
+SESSION_EXPIRE_ON_CLOSE
+SESSION_SECURE_COOKIE
+SESSION_HTTP_ONLY
+SESSION_SAME_SITE
+BCRYPT_ROUNDS
+FILESYSTEM_DISK
+CV_MAX_KB
+```
+
+`APP_KEY` harus dibuat dan dicadangkan di tempat aman di luar server; kehilangan atau menggantinya dapat membuat data terenkripsi tidak terbaca. Gunakan `DB_USERNAME=portal_app` dan kredensial akun aplikasi untuk operasi normal. Untuk migrasi, ubah sementara `DB_USERNAME` dan `DB_PASSWORD` ke kredensial `portal_migrate`, lalu segera pulihkan kredensial `portal_app` sebelum membangun cache konfigurasi.
+
+### Langkah deploy
+
+1. Pastikan perubahan sudah lolos CI dan diuji di staging. Untuk produksi, deploy hanya versi yang sudah dipromosikan ke `main` sesuai SOP rilis. Ambil backup database dan berkas CV sebelum rilis, lalu pastikan salinannya juga tersedia di lokasi terpisah dari server.
+2. Masuk ke direktori aplikasi, lalu ambil branch yang telah disetujui. Untuk produksi:
+
+   ```bash
+   cd /var/www/portal
+   git pull --ff-only origin main
+   ```
+
+   Untuk staging, gunakan branch staging yang disepakati tim (biasanya `develop`), bukan `main` secara otomatis.
+3. Pasang dependensi PHP produksi:
+
+   ```bash
+   composer install --no-dev --optimize-autoloader --no-interaction
+   ```
+
+4. Pastikan `.env` berisi kredensial sementara `portal_migrate`, bersihkan cache konfigurasi lama, lalu jalankan migrasi:
+
+   ```bash
+   php artisan config:clear
+   php artisan migrate --force
+   ```
+
+   Setelah migrasi berhasil, kembalikan `DB_USERNAME` dan `DB_PASSWORD` ke akun `portal_app`. Jangan biarkan kredensial migrasi menjadi kredensial runtime.
+5. Siapkan dependensi frontend sesuai proses rilis tim, kemudian buat aset:
+
+   ```bash
+   npm run build
+   ```
+
+   Repo ini belum memiliki `package-lock.json`; `npm ci` belum dapat digunakan secara andal. Hindari memperbarui dependensi secara tidak terencana saat deploy.
+6. Dengan `.env` sudah kembali menggunakan akun `portal_app`, bangun cache Laravel:
+
+   ```bash
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   ```
+
+7. Ganti `USER_DEPLOY` pada perintah berikut dengan nama akun deploy server. Pastikan proses PHP-FPM menjadi anggota grup `www-data`; jangan menggunakan izin `777`.
+
+   ```bash
+   sudo chown -R USER_DEPLOY:www-data storage bootstrap/cache
+   sudo find storage bootstrap/cache -type d -exec chmod 2775 {} \;
+   sudo find storage bootstrap/cache -type f -exec chmod 0664 {} \;
+   ```
+
+   Batasi juga izin `.env` seperti dijelaskan pada prasyarat.
+8. Lakukan smoke test: buka aplikasi melalui HTTPS, uji login sesuai role, buka daftar lowongan, dan uji unggah/unduh CV dengan data uji. Jalankan `scripts/verify-hardening.sh` pada server dengan domain yang benar dan selesaikan semua hasil `FAIL`; simpan bukti sesuai SOP.
+9. Jika rilis gagal, ikuti prosedur rollback dan restore di SOP. Jangan menghapus backup sebelum pemulihan diverifikasi.
