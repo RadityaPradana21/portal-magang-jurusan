@@ -1,0 +1,35 @@
+# Salin ke /etc/fail2ban/jail.local lalu: systemctl restart fail2ban
+# Cek status: fail2ban-client status ; fail2ban-client status sshd
+
+[DEFAULT]
+bantime  = 1h
+findtime = 10m
+maxretry = 5
+# Jangan blokir diri sendiri: tambahkan IP kampus/rumah tim di sini (pisahkan spasi)
+ignoreip = 127.0.0.1/8 ::1
+
+[sshd]
+enabled  = true
+maxretry = 4
+
+# Pelanggar batas rate limit Nginx (zone auth/general) -> 429 tercatat di error log
+[nginx-limit-req]
+enabled  = true
+port     = http,https
+logpath  = /var/log/nginx/portal.error.log
+maxretry = 10
+
+# Pemindai yang mencari /wp-login.php, /phpmyadmin, dll.
+[nginx-botsearch]
+enabled  = true
+port     = http,https
+logpath  = /var/log/nginx/portal.access.log
+maxretry = 3
+
+# Pelanggar berulang diblokir 1 minggu
+[recidive]
+enabled  = true
+logpath  = /var/log/fail2ban.log
+bantime  = 1w
+findtime = 1d
+maxretry = 3

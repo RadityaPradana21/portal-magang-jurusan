@@ -7,6 +7,30 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Menjalankan Portal Lokal
+
+```bash
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate:fresh --seed
+npm run build
+php artisan serve
+```
+
+Contoh konfigurasi SQLite pada `.env`:
+
+```dotenv
+DB_CONNECTION=sqlite
+DB_DATABASE=/absolute/path/ke/repository/database/database.sqlite
+SEED_PASSWORD=UjiPortal#2026
+SESSION_LIFETIME=30
+```
+
+Untuk beralih ke MySQL/MariaDB, ubah `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` pada `.env`, lalu jalankan ulang `php artisan migrate:fresh --seed`.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
