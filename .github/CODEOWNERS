@@ -1,0 +1,46 @@
+# Pemilik berkas. GitHub otomatis meminta review pemilik pada PR yang menyentuh berkas ini.
+# Ganti @username-anggotaN dengan username GitHub masing-masing.
+#
+# ATURAN PENTING: penulis PR tidak bisa meng-approve PR-nya sendiri. Karena itu setiap jalur
+# punya DUA pemilik (pemilik modul + satu pemilik cadangan). Persetujuan salah satu sudah cukup.
+# Jalur modul dicadangkan ke Anggota 5 (peninjau keamanan); jalur infra dicadangkan ke Anggota 1.
+# Pola yang lebih spesifik/lebih bawah mengalahkan yang di atasnya.
+
+*                                 @RadityaPradana21 @username-anggota1
+
+/routes/auth.php                  @username-anggota1 @RadityaPradana21
+/app/Http/Middleware/             @username-anggota1 @RadityaPradana21
+
+/routes/admin.php                 @username-anggota2 @RadityaPradana21
+/app/Http/Controllers/Admin/      @username-anggota2 @RadityaPradana21
+
+/routes/hr.php                    @username-anggota3 @RadityaPradana21
+/app/Http/Controllers/Hr/         @username-anggota3 @RadityaPradana21
+
+/routes/mahasiswa.php             @username-anggota4 @RadityaPradana21
+/app/Http/Controllers/Mahasiswa/  @username-anggota4 @RadityaPradana21
+/app/Services/UploadScanner.php   @username-anggota4 @RadityaPradana21
+
+/database/migrations/             @RadityaPradana21 @username-anggota1
+/sql/                             @RadityaPradana21 @username-anggota1
+/nginx/                           @RadityaPradana21 @username-anggota1
+/scripts/                         @RadityaPradana21 @username-anggota1
+/.github/                         @RadityaPradana21 @username-anggota1
+/docs/                            @RadityaPradana21 @username-anggota1
+
+# Fondasi UI: komponen, layout, token warna. Perubahan lewat PR ke pemilik supaya tampilan tetap seragam.
+/resources/views/components/      @RadityaPradana21 @username-anggota1
+/resources/views/layouts/         @RadityaPradana21 @username-anggota1
+/resources/css/                   @RadityaPradana21 @username-anggota1
+/resources/js/                    @RadityaPradana21 @username-anggota1
+/resources/views/errors/          @RadityaPradana21 @username-anggota1
+/resources/views/public/          @RadityaPradana21 @username-anggota1
+/resources/views/vendor/          @RadityaPradana21 @username-anggota1
+/config/navigation.php            @RadityaPradana21 @username-anggota1
+/routes/web.php                   @RadityaPradana21 @username-anggota1
+/app/Http/Controllers/PublicController.php @RadityaPradana21 @username-anggota1
+/AGENTS.md                        @RadityaPradana21 @username-anggota1
+/CLAUDE.md                        @RadityaPradana21 @username-anggota1
+/docs/ui-templates/               @RadityaPradana21 @username-anggota1
+/docs/blackbox/                  @RadityaPradana21 @username-anggota1
+/docs/blackbox/export/           @RadityaPradana21 @username-anggota1
