@@ -3,6 +3,7 @@
 use App\Models\User;
 
 return [
+    'require_two_factor' => env('REQUIRE_2FA', false),
 
     /*
     |--------------------------------------------------------------------------
