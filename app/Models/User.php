@@ -22,6 +22,13 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'failed_logins',
+        'locked_until',
+        'password_changed_at',
+        'last_login_at',
+        'last_login_ip',
+        'two_factor_confirmed_at',
+        'email_verified_at',
     ];
 
     /**
@@ -43,7 +50,37 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'locked_until' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_confirmed_at' => 'datetime',
+            'password_changed_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function company()
+    {
+        return $this->hasOne(Company::class);
+    }
+
+    public function studentProfile()
+    {
+        return $this->hasOne(StudentProfile::class);
+    }
+
+    public function consents()
+    {
+        return $this->hasMany(Consent::class);
+    }
+
+    public function cvs()
+    {
+        return $this->hasMany(Cv::class);
+    }
+
+    public function applications()
+    {
+        return $this->hasMany(Application::class);
     }
 }
