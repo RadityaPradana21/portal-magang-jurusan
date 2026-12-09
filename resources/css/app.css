@@ -5,7 +5,28 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+/*
+ * SATU-SATUNYA sumber warna dan font. Palet bawaan Tailwind dimatikan (--color-*: initial),
+ * jadi kelas seperti bg-blue-600 tidak menghasilkan apa-apa. Pakai nama di bawah ini.
+ * Mengubah warna seluruh situs = mengubah nilai di sini (hanya Anggota 5 / pemilik CODEOWNERS).
+ * Semua pasangan teks/latar sudah dicek kontrasnya >= 4.5:1.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+    --color-*: initial;
+    --color-white: #ffffff;
+    --color-black: #000000;
+
+    --color-primary: #1d4ed8;       /* tombol utama, tautan, fokus */
+    --color-primary-dark: #1e3a8a;  /* hover tombol utama */
+    --color-on-primary: #ffffff;    /* teks di atas primary/danger */
+    --color-surface: #ffffff;       /* latar kartu, input */
+    --color-muted: #f3f4f6;         /* latar halaman, baris tabel selang-seling */
+    --color-ink: #111827;           /* teks utama */
+    --color-ink-soft: #4b5563;      /* teks sekunder */
+    --color-line: #d1d5db;          /* garis, batas */
+    --color-danger: #b91c1c;
+    --color-success: #15803d;
+    --color-warning: #b45309;
 }
