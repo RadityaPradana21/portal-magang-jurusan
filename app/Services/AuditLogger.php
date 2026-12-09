@@ -11,7 +11,9 @@ final class AuditLogger
     private const REDACT = [
         'password', 'password_confirmation', 'current_password', 'new_password',
         'token', '_token', 'api_key', 'secret', 'two_factor_secret', 'recovery_codes',
-        'authorization', 'cookie', 'nim', 'phone', 'telepon',
+        'authorization', 'cookie', 'email', 'name', 'original_name', 'stored_name',
+        'file_name', 'filename', 'user_id', 'student_id', 'ip', 'user_agent',
+        'nim', 'phone', 'telepon',
     ];
 
     public static function log(
@@ -31,8 +33,8 @@ final class AuditLogger
                 'action' => mb_substr($action, 0, 60),
                 'entity_type' => $entityType !== null ? mb_substr($entityType, 0, 40) : null,
                 'entity_id' => $entityId,
-                'ip' => $request->ip(),
-                'user_agent' => mb_substr((string) $request->userAgent(), 0, 255),
+                'ip' => null,
+                'user_agent' => null,
                 'detail' => $detail === [] ? null : json_encode(self::redact($detail), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 'created_at' => now(),
             ]);

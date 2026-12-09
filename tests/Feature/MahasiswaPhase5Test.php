@@ -364,6 +364,10 @@ class MahasiswaPhase5Test extends TestCase
         $this->assertDatabaseHas('data_deletion_requests', ['user_id' => $student->id]);
         $this->assertDatabaseHas('applications', ['id' => $application->id, 'user_id' => null]);
         $this->assertDatabaseMissing('cvs', ['id' => $cv->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $student->id,
+            'action' => 'account.deleted',
+        ]);
         $this->assertFileDoesNotExist($path);
     }
 }

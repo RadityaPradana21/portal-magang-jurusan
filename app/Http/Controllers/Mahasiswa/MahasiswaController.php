@@ -101,8 +101,10 @@ class MahasiswaController extends Controller
 
     public function jobs(Request $request)
     {
-        $search = trim((string) $request->query('q', ''));
+        $query = $request->query('q');
+        $search = is_string($query) ? trim($query) : '';
         $type = $request->query('type');
+        $type = is_string($type) ? $type : null;
 
         $jobs = JobPosting::query()
             ->with('company')
