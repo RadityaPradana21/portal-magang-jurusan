@@ -2,11 +2,11 @@
 @props(['tone' => 'neutral'])
 @php
     $tones = [
-        'neutral' => 'border-line text-ink-soft',
-        'success' => 'border-success text-success',
-        'warning' => 'border-warning text-warning',
-        'danger'  => 'border-danger text-danger',
+        'neutral' => 'border-line bg-muted text-ink-soft',
+        'success' => 'border-success/20 bg-success/10 text-success',
+        'warning' => 'border-warning/20 bg-warning/10 text-warning',
+        'danger'  => 'border-danger/20 bg-danger/10 text-danger',
     ];
     $toneClass = $tones[$tone] ?? $tones['neutral'];
 @endphp
-<span {{ $attributes->merge(['class' => 'inline-flex items-center rounded-full border bg-surface px-2.5 py-0.5 text-xs font-medium '.$toneClass]) }}>{{ $slot }}</span>
+<span {{ $attributes->merge(['class' => 'inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold '.$toneClass]) }}>{{ $slot }}</span>

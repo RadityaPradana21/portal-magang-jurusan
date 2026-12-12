@@ -4,11 +4,13 @@
 @section('heading', 'Lamar Lowongan')
 
 @section('content')
+    <p class="mb-6 max-w-2xl text-sm leading-6 text-ink-soft">Lengkapi Lamaran Anda untuk peluang di <span class="font-semibold text-ink">{{ $job->company->name }}</span>.</p>
+
     <x-card title="{{ $job->title }}" class="max-w-2xl">
         <form method="POST" action="{{ route('mahasiswa.lowongan.apply', $job) }}" class="space-y-4">
             @csrf
 
-            <p class="text-ink-soft">Lamaran membutuhkan CV yang telah dinyatakan aman dan persetujuan berbagi CV ke Mitra yang aktif.</p>
+            <p class="rounded-xl bg-muted p-4 text-sm leading-6 text-ink-soft">Lamaran membutuhkan CV yang telah dinyatakan aman dan persetujuan berbagi CV ke Mitra yang aktif.</p>
             @unless ($hasSafeCv)
                 <x-alert type="error">Anda belum memiliki CV yang dinyatakan aman.</x-alert>
                 <x-button href="{{ route('mahasiswa.profil.edit') }}" variant="secondary">Buka Profil dan CV</x-button>

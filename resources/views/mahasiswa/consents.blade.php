@@ -4,7 +4,8 @@
 @section('heading', 'Persetujuan Data')
 
 @section('content')
-    <div class="mb-6 flex justify-end">
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p class="max-w-2xl text-sm leading-6 text-ink-soft">Kelola izin penggunaan CV Anda untuk proses seleksi Lowongan oleh Mitra.</p>
         @if ($active->isNotEmpty())
             <form method="POST" action="{{ route('mahasiswa.consent.revoke') }}">
                 @csrf
@@ -19,11 +20,11 @@
         @endif
     </div>
 
-    <x-card title="Berbagi CV ke Mitra">
+    <x-card title="Berbagi CV ke Mitra" class="max-w-3xl">
         <dl class="space-y-4">
             <div>
                 <dt class="text-sm text-ink-soft">Tujuan</dt>
-                <dd class="text-ink">Memberikan CV Anda kepada Mitra untuk proses seleksi Lowongan.</dd>
+                <dd class="leading-6 text-ink">Memberikan CV Anda kepada Mitra untuk proses seleksi Lowongan.</dd>
             </div>
             <div>
                 <dt class="text-sm text-ink-soft">Versi persetujuan</dt>
@@ -43,7 +44,7 @@
     </x-card>
 
     <section class="mt-6">
-        <h2 class="mb-4 text-xl font-semibold text-ink">Riwayat Persetujuan</h2>
+        <h2 class="mb-4 text-xl font-bold tracking-tight text-ink">Riwayat Persetujuan</h2>
 
         @if ($history->isEmpty())
             <x-card>

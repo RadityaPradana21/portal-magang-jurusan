@@ -18,15 +18,35 @@
     --color-white: #ffffff;
     --color-black: #000000;
 
-    --color-primary: #1d4ed8;       /* tombol utama, tautan, fokus */
-    --color-primary-dark: #1e3a8a;  /* hover tombol utama */
-    --color-on-primary: #ffffff;    /* teks di atas primary/danger */
-    --color-surface: #ffffff;       /* latar kartu, input */
-    --color-muted: #f3f4f6;         /* latar halaman, baris tabel selang-seling */
-    --color-ink: #111827;           /* teks utama */
-    --color-ink-soft: #4b5563;      /* teks sekunder */
-    --color-line: #d1d5db;          /* garis, batas */
-    --color-danger: #b91c1c;
-    --color-success: #15803d;
-    --color-warning: #b45309;
+    --color-primary: #2563eb;
+    --color-primary-dark: #101d38;
+    --color-on-primary: #ffffff;
+    --color-surface: #ffffff;
+    --color-muted: #f4f7fc;
+    --color-ink: #172033;
+    --color-ink-soft: #64748b;
+    --color-line: #e2e8f0;
+    --color-danger: #dc2626;
+    --color-success: #16a34a;
+    --color-warning: #d97706;
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+
+    --color-primary: #2563eb;
+    --color-primary-dark: #101d38;
+    --color-on-primary: #ffffff;
+    --color-surface: #172033;
+    --color-muted: #101d38;
+    --color-ink: #f4f7fc;
+    --color-ink-soft: #b6c2d5;
+    --color-line: #34435b;
+    --color-danger: #f87171;
+    --color-success: #4ade80;
+    --color-warning: #fbbf24;
+}
+
+header label[for='theme'] {
+    color: var(--color-on-primary);
 }

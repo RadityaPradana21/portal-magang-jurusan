@@ -142,14 +142,19 @@ class DatabaseSeeder extends Seeder
 
     private function makeUser(string $email, string $name, string $role, string $password): User
     {
-        return User::create([
+        $user = User::create([
             'name' => $name,
             'email' => $email,
             'password' => $password,
+        ]);
+
+        $user->forceFill([
             'role' => $role,
             'status' => 'active',
             'email_verified_at' => now(),
-        ]);
+        ])->save();
+
+        return $user;
     }
 
     private function seedCv(User $user): void

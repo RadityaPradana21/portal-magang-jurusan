@@ -1,5 +1,42 @@
 import './bootstrap';
 
+const themeStorageKey = 'wong-maju-theme';
+
+const applyTheme = (theme, persist = false) => {
+    const selectedTheme = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = selectedTheme;
+
+    if (persist) {
+        window.localStorage.setItem(themeStorageKey, selectedTheme);
+    }
+
+    document.querySelectorAll('[data-theme-select]').forEach((select) => {
+        if (select instanceof HTMLSelectElement) {
+            select.value = selectedTheme;
+        }
+    });
+
+    document.querySelectorAll('[data-theme-logo]').forEach((logo) => {
+        if (logo instanceof HTMLImageElement) {
+            logo.src = selectedTheme === 'dark' ? logo.dataset.darkSrc : logo.dataset.lightSrc;
+        }
+    });
+
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor instanceof HTMLMetaElement) {
+        themeColor.content = selectedTheme === 'dark' ? '#101D38' : '#F4F7FC';
+    }
+};
+
+applyTheme(window.localStorage.getItem(themeStorageKey));
+
+document.addEventListener('change', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLSelectElement && target.matches('[data-theme-select]')) {
+        applyTheme(target.value, true);
+    }
+});
+
 document.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) {
