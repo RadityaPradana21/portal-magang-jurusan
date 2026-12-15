@@ -65,3 +65,34 @@ document.addEventListener('submit', (event) => {
         event.preventDefault();
     }
 });
+
+document.querySelectorAll('[data-register-role]').forEach((roleSelect) => {
+    if (!(roleSelect instanceof HTMLSelectElement)) {
+        return;
+    }
+
+    const form = roleSelect.closest('form');
+    const companyContainer = form?.querySelector('[data-register-company]');
+    const hrNotice = form?.querySelector('[data-register-hr-note]');
+    const companyInput = form?.querySelector('input[name="company_name"]');
+
+    if (
+        !(form instanceof HTMLFormElement)
+        || !(companyContainer instanceof HTMLElement)
+        || !(hrNotice instanceof HTMLElement)
+        || !(companyInput instanceof HTMLInputElement)
+    ) {
+        console.error('Elemen formulir pendaftaran berdasarkan peran tidak lengkap.');
+        return;
+    }
+
+    const updateRoleFields = () => {
+        const isHr = roleSelect.value === 'hr';
+        companyContainer.hidden = !isHr;
+        hrNotice.hidden = !isHr;
+        companyInput.required = isHr;
+    };
+
+    updateRoleFields();
+    roleSelect.addEventListener('change', updateRoleFields);
+});

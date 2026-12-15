@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->name('admin.')
                 ->group(base_path('routes/admin.php'));
             Route::middleware(['web', 'auth', 'role:hr'])
+                ->middleware('hr.company.verified')
                 ->prefix('hr')
                 ->name('hr.')
                 ->group(base_path('routes/hr.php'));
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
+            'hr.company.verified' => \App\Http\Middleware\EnsureHrCompanyVerified::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

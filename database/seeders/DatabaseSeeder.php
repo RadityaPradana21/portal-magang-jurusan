@@ -159,7 +159,7 @@ class DatabaseSeeder extends Seeder
 
     private function seedCv(User $user): void
     {
-        $storedName = bin2hex(random_bytes(20)).'.pdf';
+        $storedName = bin2hex(random_bytes(18)).'.pdf';
         $path = storage_path('app/private/cv/'.$storedName);
         if (! is_dir(dirname($path))) {
             mkdir(dirname($path), 0700, true);

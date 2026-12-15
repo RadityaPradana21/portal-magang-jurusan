@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\Company;
 use App\Models\Consent;
 use App\Models\User;
 use App\Services\AuditLogger;
@@ -37,7 +38,6 @@ class AuthController extends Controller
         $credentials = [
             'email' => $email,
             'password' => $request->validated('password'),
-            'role' => 'mahasiswa',
             'status' => 'active',
         ];
 
@@ -54,7 +54,13 @@ class AuthController extends Controller
         $request->session()->regenerate();
         AuditLogger::log('login.success', $request, userId: (int) Auth::id());
 
-        return redirect()->intended(route('mahasiswa.dashboard'));
+        $dashboardRoute = match ($request->user()->role) {
+            'admin' => 'admin.dashboard',
+            'hr' => 'hr.dashboard',
+            'mahasiswa' => 'mahasiswa.dashboard',
+        };
+
+        return redirect()->intended(route($dashboardRoute));
     }
 
     public function showRegister(): View
@@ -65,8 +71,9 @@ class AuthController extends Controller
     public function register(RegisterRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+        $role = $validated['role'];
 
-        $user = DB::transaction(function () use ($validated): User {
+        $user = DB::transaction(function () use ($validated, $role): User {
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -74,13 +81,26 @@ class AuthController extends Controller
             ]);
 
             $user->forceFill([
-                'role' => 'mahasiswa',
+                'role' => $role,
                 'status' => 'active',
             ])->save();
+            $userId = (int) $user->getKey();
 
-            foreach (['pengolahan_profil', 'berbagi_cv_ke_mitra'] as $purpose) {
+            if ($role === 'hr') {
+                Company::create([
+                    'user_id' => $userId,
+                    'name' => $validated['company_name'],
+                    'verification_status' => 'pending',
+                ]);
+            }
+
+            $purposes = $role === 'mahasiswa'
+                ? ['pengolahan_profil', 'berbagi_cv_ke_mitra']
+                : ['pengolahan_profil'];
+
+            foreach ($purposes as $purpose) {
                 Consent::create([
-                    'user_id' => $user->id,
+                    'user_id' => $userId,
                     'purpose' => $purpose,
                     'version' => 'v1',
                     'granted_at' => now(),
@@ -92,9 +112,13 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
-        AuditLogger::log('register.student', $request, userId: $user->id);
+        AuditLogger::log(
+            $role === 'hr' ? 'register.hr' : 'register.student',
+            $request,
+            userId: (int) $user->getKey(),
+        );
 
-        return redirect()->route('mahasiswa.dashboard');
+        return redirect()->route($role === 'hr' ? 'hr.dashboard' : 'mahasiswa.dashboard');
     }
 
     public function logout(Request $request): RedirectResponse

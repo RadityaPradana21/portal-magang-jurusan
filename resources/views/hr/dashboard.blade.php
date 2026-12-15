@@ -7,6 +7,11 @@
     @if (! $company)
         <x-alert type="info">Profil Perusahaan Anda belum tersedia. Lengkapi profil Perusahaan untuk mulai mengelola Lowongan.</x-alert>
         <div class="mt-6"><x-button href="{{ route('hr.perusahaan.edit') }}">Lengkapi profil Perusahaan</x-button></div>
+    @elseif ($company->verification_status === 'pending')
+        <x-alert type="info">Profil Perusahaan Anda sedang menunggu verifikasi Admin. Anda dapat mengelola Lowongan setelah verifikasi disetujui.</x-alert>
+    @elseif ($company->verification_status === 'rejected')
+        <x-alert type="error">Verifikasi Perusahaan ditolak. Ubah Profil Perusahaan untuk mengajukan verifikasi kembali.</x-alert>
+        <div class="mt-6"><x-button href="{{ route('hr.perusahaan.edit') }}">Ubah Profil Perusahaan</x-button></div>
     @else
         <p class="mb-6 text-sm text-ink-soft">Selamat datang, {{ $company->name }}. Kelola Lowongan dan pantau Lamaran di WONG MAJU.</p>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

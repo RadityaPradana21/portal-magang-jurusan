@@ -54,6 +54,11 @@ class User extends Authenticatable
         return $this->hasOne(StudentProfile::class);
     }
 
+    public function company(): HasOne
+    {
+        return $this->hasOne(Company::class);
+    }
+
     public function cvs(): HasMany
     {
         return $this->hasMany(Cv::class);

@@ -5,7 +5,7 @@
 
 @section('content')
     <x-card class="border-0 shadow-lg shadow-primary-dark/5 sm:p-8">
-        <p class="mb-6 text-sm leading-6 text-ink-soft">Masuk ke WONG MAJU untuk melanjutkan perjalanan Anda menemukan peluang magang.</p>
+        <p class="mb-6 text-sm leading-6 text-ink-soft">Masuk ke WONG MAJU untuk melanjutkan aktivitas Anda.</p>
         <form method="POST" action="{{ route('login') }}" class="space-y-4">
             @csrf
 
@@ -17,7 +17,7 @@
 
         <p class="mt-6 border-t border-line pt-5 text-center text-sm text-ink-soft">
             Belum memiliki akun?
-            <a href="{{ route('register') }}" class="font-semibold text-primary hover:underline">Daftar sebagai Mahasiswa</a>
+            <a href="{{ route('register') }}" class="font-semibold text-primary hover:underline">Daftar</a>
         </p>
     </x-card>
 @endsection

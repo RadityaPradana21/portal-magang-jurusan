@@ -2,6 +2,23 @@
     $user = auth()->user();
     $items = config('navigation.'.($user->role ?? 'guest'), config('navigation.guest', []));
     $router = \Illuminate\Support\Facades\Route::class;
+    $companyVerificationStatus = $user?->role === 'hr'
+        ? $user->company?->getAttribute('verification_status')
+        : null;
+
+    if ($user?->role === 'hr' && $companyVerificationStatus !== 'verified') {
+        $items = array_values(array_filter(
+            $items,
+            fn (array $item): bool => $item['route'] !== 'hr.lowongan.index',
+        ));
+    }
+
+    if ($companyVerificationStatus === 'pending') {
+        $items = array_values(array_filter(
+            $items,
+            fn (array $item): bool => $item['route'] !== 'hr.perusahaan.edit',
+        ));
+    }
 @endphp
 <header class="sticky top-0 z-40 border-b border-line bg-primary-dark/95 shadow-sm backdrop-blur">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
