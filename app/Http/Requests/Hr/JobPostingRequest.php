@@ -23,4 +23,13 @@ class JobPostingRequest extends FormRequest
             'deadline' => ['nullable', 'date', 'after_or_equal:today'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'title.required' => 'Judul Lowongan wajib diisi.',
+            'title.string' => 'Judul Lowongan harus berupa teks.',
+            'title.max' => 'Judul Lowongan maksimal 160 karakter.',
+        ];
+    }
 }

@@ -13,11 +13,24 @@ use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class HrController extends Controller
 {
+    private const APPLICATION_STATUS_LABELS = [
+        'submitted' => 'Diajukan',
+        'reviewed' => 'Ditinjau',
+        'shortlisted' => 'Disaring',
+        'interview' => 'Wawancara',
+        'accepted' => 'Diterima',
+        'rejected' => 'Ditolak',
+        'withdrawn' => 'Ditarik',
+    ];
+
+    private const PROFILE_VISIBLE_STATUSES = ['shortlisted', 'interview', 'accepted'];
+
     public function dashboard(Request $request): View
     {
         $company = Company::where('user_id', $request->user()->id)->first();
@@ -157,6 +170,15 @@ class HrController extends Controller
     public function deleteJob(Request $request, int $job): RedirectResponse
     {
         $item = $this->ownedJob($request, $job);
+        $this->authorize('view', $item);
+
+        if ($item->applications()->exists()) {
+            return redirect()->route('hr.lowongan.index')->with(
+                'error',
+                'Lowongan yang sudah memiliki pelamar tidak dapat dihapus. Jika statusnya Terbit, gunakan tindakan Tutup.',
+            );
+        }
+
         $this->authorize('delete', $item);
         $item->delete();
 
@@ -214,9 +236,21 @@ class HrController extends Controller
         $this->authorize('view', $item);
         $applications = $item->applications()
             ->whereNotNull('user_id')
-            ->with(['user', 'cv'])
+            ->with('user.studentProfile')
             ->latest()
             ->paginate(15);
+        $applications->getCollection()->transform(function (Application $application): array {
+            $profile = $application->user?->studentProfile;
+            $showSensitiveProfile = in_array($application->status, self::PROFILE_VISIBLE_STATUSES, true);
+
+            return [
+                'id' => $application->id,
+                'student_name' => $application->user?->name ?? 'Mahasiswa tidak tersedia',
+                'status' => self::APPLICATION_STATUS_LABELS[$application->status] ?? $application->status,
+                'nim' => $this->studentProfileValue($profile?->nim, $showSensitiveProfile),
+                'phone' => $this->studentProfileValue($profile?->phone, $showSensitiveProfile),
+            ];
+        });
 
         return view('hr.pelamar.index', ['job' => $item, 'applications' => $applications]);
     }
@@ -231,8 +265,28 @@ class HrController extends Controller
             'shortlisted' => ['interview', 'rejected'],
             'interview' => ['accepted', 'rejected'],
         ][$item->status] ?? [];
+        $profile = $item->user?->studentProfile;
+        $showSensitiveProfile = in_array($item->status, self::PROFILE_VISIBLE_STATUSES, true);
+        $applicationDetails = [
+            'id' => $item->id,
+            'job_id' => $item->job_id,
+            'job_title' => $item->job->title,
+            'student_name' => $item->user?->name ?? 'Mahasiswa tidak tersedia',
+            'status' => self::APPLICATION_STATUS_LABELS[$item->status] ?? $item->status,
+            'nim' => $this->studentProfileValue($profile?->nim, $showSensitiveProfile),
+            'phone' => $this->studentProfileValue($profile?->phone, $showSensitiveProfile),
+            'prodi' => $profile?->prodi ?? '—',
+            'angkatan' => $profile?->angkatan ?? '—',
+            'cover_note' => $item->cover_note ?? '—',
+            'created_at' => $item->created_at?->format('d M Y H:i') ?? '—',
+        ];
+        $statusOptions = [];
+        foreach ($availableStatuses as $status) {
+            $statusOptions[$status] = self::APPLICATION_STATUS_LABELS[$status] ?? $status;
+        }
+        $canDownloadCv = Gate::forUser($request->user())->allows('downloadCvForHr', $item);
 
-        return view('hr.pelamar.show', ['application' => $item, 'availableStatuses' => $availableStatuses]);
+        return view('hr.pelamar.show', compact('applicationDetails', 'statusOptions', 'canDownloadCv'));
     }
 
     public function updateApplicationStatus(ChangeApplicationStatusRequest $request, Application $application): RedirectResponse
@@ -299,7 +353,16 @@ class HrController extends Controller
         return Application::query()
             ->whereNotNull('user_id')
             ->whereHas('job.company', fn ($query) => $query->where('companies.user_id', $request->user()->id))
-            ->with(['user', 'cv', 'job.company'])
+            ->with(['user.studentProfile', 'cv', 'job.company'])
             ->findOrFail($applicationId);
+    }
+
+    private function studentProfileValue(?string $value, bool $visible): string
+    {
+        if ($value === null || trim($value) === '') {
+            return '—';
+        }
+
+        return $visible ? $value : '••••';
     }
 }

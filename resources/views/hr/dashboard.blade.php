@@ -32,12 +32,17 @@
             @if ($recentJobs->isEmpty())
                 <x-card><p class="text-ink-soft">Anda belum memiliki Lowongan.</p></x-card>
             @else
-                <x-table :heads="['Lowongan', 'Status', 'Pelamar']">
+                <x-table
+                    :heads="['Lowongan', 'Status', 'Pelamar']"
+                    class="w-full !min-w-[24rem] table-fixed [&_th:nth-child(1)]:w-[48%] [&_th:nth-child(2)]:w-[32%] [&_th:nth-child(3)]:w-1/5"
+                >
                     @foreach ($recentJobs as $job)
                         <tr>
-                            <td>{{ $job->title }}</td>
-                            <td><x-badge>{{ $job->status }}</x-badge></td>
-                            <td>{{ $job->applications_count }}</td>
+                            <td class="align-top wrap-anywhere">{{ $job->title }}</td>
+                            <td class="align-top">
+                                <x-badge class="max-w-full whitespace-normal wrap-anywhere">{{ $job->status }}</x-badge>
+                            </td>
+                            <td class="align-top">{{ $job->applications_count }}</td>
                         </tr>
                     @endforeach
                 </x-table>

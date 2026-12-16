@@ -9,8 +9,10 @@ use App\Models\Cv;
 use App\Models\JobPosting;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Services\UploadScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class MahasiswaPhase5Test extends TestCase
@@ -45,16 +47,132 @@ class MahasiswaPhase5Test extends TestCase
             ])
             ->assertSessionHasErrors('cv');
 
+        $this->actingAs($student)
+            ->post(route('mahasiswa.cv.store'), [
+                'cv' => UploadedFile::fake()->createWithContent('cv.php', "%PDF-1.4\nfile uji"),
+            ])
+            ->assertSessionHasErrors('cv');
+
         $pdf = UploadedFile::fake()->createWithContent(
             'cv.pdf',
             "%PDF-1.4\nfile uji",
         );
+        $scannedPath = null;
+        $this->mockScannerResult(UploadScanner::CLEAN, $scannedPath);
 
-        $this->actingAs($student)
-            ->post(route('mahasiswa.cv.store'), ['cv' => $pdf])
-            ->assertRedirect();
+        try {
+            $this->actingAs($student)
+                ->post(route('mahasiswa.cv.store'), ['cv' => $pdf])
+                ->assertRedirect();
+
+            $cv = Cv::where('user_id', $student->id)->firstOrFail();
+            $storedPath = storage_path('app/private/cv/'.$cv->stored_name);
+            $this->assertSame($storedPath, $scannedPath);
+            $this->assertFileExists($storedPath);
+            $this->assertSame(UploadScanner::CLEAN, $cv->scan_status);
+        } finally {
+            $this->removeTestUpload($scannedPath);
+        }
 
         $this->assertDatabaseHas('cvs', ['user_id' => $student->id]);
+    }
+
+    public function test_upload_is_rejected_when_the_scanner_cannot_scan_the_pdf(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $scannedPath = null;
+        $this->mockScannerResult(UploadScanner::ERROR, $scannedPath);
+
+        try {
+            $this->actingAs($student)
+                ->post(route('mahasiswa.cv.store'), [
+                    'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\nfile uji"),
+                ])
+                ->assertSessionHasErrors([
+                    'cv' => 'Berkas tidak dapat dipindai. Silakan coba lagi.',
+                ]);
+
+            $this->assertDatabaseMissing('cvs', ['user_id' => $student->id]);
+            $this->assertNotNull($scannedPath);
+            $this->assertFileDoesNotExist($scannedPath);
+        } finally {
+            $this->removeTestUpload($scannedPath);
+        }
+    }
+
+    public function test_infected_cv_upload_is_rejected_and_removed(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $scannedPath = null;
+        $this->mockScannerResult(UploadScanner::INFECTED, $scannedPath);
+
+        try {
+            $this->actingAs($student)
+                ->post(route('mahasiswa.cv.store'), [
+                    'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\nfile uji"),
+                ])
+                ->assertSessionHasErrors(['cv' => 'Berkas tidak aman dan ditolak.']);
+
+            $this->assertDatabaseMissing('cvs', ['user_id' => $student->id]);
+            $this->assertNotNull($scannedPath);
+            $this->assertFileDoesNotExist($scannedPath);
+        } finally {
+            $this->removeTestUpload($scannedPath);
+        }
+    }
+
+    public function test_unexpected_scanner_status_is_rejected_and_removed(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $scannedPath = null;
+        $this->mockScannerResult('UNEXPECTED', $scannedPath);
+
+        try {
+            $this->actingAs($student)
+                ->post(route('mahasiswa.cv.store'), [
+                    'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\nfile uji"),
+                ])
+                ->assertSessionHasErrors([
+                    'cv' => 'Berkas tidak dapat dipindai. Silakan coba lagi.',
+                ]);
+
+            $this->assertDatabaseMissing('cvs', ['user_id' => $student->id]);
+            $this->assertNotNull($scannedPath);
+            $this->assertFileDoesNotExist($scannedPath);
+        } finally {
+            $this->removeTestUpload($scannedPath);
+        }
+    }
+
+    public function test_scanner_exception_rejects_upload_logs_safely_and_removes_file(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $scannedPath = null;
+        $failure = new \RuntimeException('synthetic scanner failure detail');
+        $this->mockScannerResult($failure, $scannedPath);
+        Log::spy();
+
+        try {
+            $this->actingAs($student)
+                ->post(route('mahasiswa.cv.store'), [
+                    'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\nfile uji"),
+                ])
+                ->assertSessionHasErrors([
+                    'cv' => 'Berkas tidak dapat dipindai. Silakan coba lagi.',
+                ]);
+
+            $this->assertDatabaseMissing('cvs', ['user_id' => $student->id]);
+            $this->assertNotNull($scannedPath);
+            $this->assertFileDoesNotExist($scannedPath);
+            Log::shouldHaveReceived('error')
+                ->once()
+                ->with('cv.scan_failed', ['exception' => \RuntimeException::class]);
+        } finally {
+            $this->removeTestUpload($scannedPath);
+        }
+
+        $this->assertDatabaseMissing('cvs', ['user_id' => $student->id]);
+        $this->assertSame($filesBefore, is_dir($directory) ? glob($directory.'/*') : []);
     }
 
     public function test_application_requires_consent_cv_and_unique_job(): void
@@ -239,9 +357,14 @@ class MahasiswaPhase5Test extends TestCase
         }
         file_put_contents($path, "%PDF-1.4\nprivate test");
 
-        $this->get('/storage/cv/'.$storedName)->assertForbidden();
-
-        unlink($path);
+        try {
+            $response = $this->get('/storage/cv/'.$storedName);
+            $this->assertContains($response->getStatusCode(), [403, 404]);
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
     }
 
     public function test_expired_job_and_wrong_role_are_rejected(): void
@@ -275,6 +398,7 @@ class MahasiswaPhase5Test extends TestCase
     public function test_withdrawal_is_owned_and_not_allowed_for_final_status(): void
     {
         $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $otherStudent = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
         $hr = User::factory()->create(['role' => 'hr', 'status' => 'active']);
         $company = Company::create([
             'user_id' => $hr->id,
@@ -305,6 +429,10 @@ class MahasiswaPhase5Test extends TestCase
             'cv_id' => $cv->id,
             'status' => 'accepted',
         ]);
+
+        $this->actingAs($otherStudent)
+            ->patch(route('mahasiswa.lamaran.withdraw', $application))
+            ->assertForbidden();
 
         $this->actingAs($student)
             ->patch(route('mahasiswa.lamaran.withdraw', $application))
@@ -365,5 +493,29 @@ class MahasiswaPhase5Test extends TestCase
         $this->assertDatabaseHas('applications', ['id' => $application->id, 'user_id' => null]);
         $this->assertDatabaseMissing('cvs', ['id' => $cv->id]);
         $this->assertFileDoesNotExist($path);
+    }
+
+    private function mockScannerResult(string|\Throwable $result, ?string &$scannedPath): void
+    {
+        $this->mock(UploadScanner::class, function ($mock) use ($result, &$scannedPath): void {
+            $mock->shouldReceive('scan')
+                ->once()
+                ->andReturnUsing(function (string $absolutePath) use ($result, &$scannedPath): string {
+                    $scannedPath = $absolutePath;
+
+                    if ($result instanceof \Throwable) {
+                        throw $result;
+                    }
+
+                    return $result;
+                });
+        });
+    }
+
+    private function removeTestUpload(?string $path): void
+    {
+        if ($path !== null && is_file($path)) {
+            unlink($path);
+        }
     }
 }

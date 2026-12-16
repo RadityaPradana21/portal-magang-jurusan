@@ -17,16 +17,21 @@
         @if ($jobs->isEmpty())
             <x-card><p class="text-ink-soft">Anda belum memiliki Lowongan.</p></x-card>
         @else
-            <x-table :heads="['Judul', 'Status', 'Pelamar', 'Tindakan']">
+            <x-table
+                :heads="['Judul', 'Status', 'Pelamar', 'Tindakan']"
+                class="w-full !min-w-[32rem] table-fixed [&_th:nth-child(1)]:w-[35%] [&_th:nth-child(2)]:w-1/4 [&_th:nth-child(3)]:w-[15%] [&_th:nth-child(4)]:w-1/4"
+            >
                 @foreach ($jobs as $job)
                     @php
                         $statusLabels = ['draft' => 'Draf', 'pending_review' => 'Menunggu moderasi', 'published' => 'Terbit', 'rejected' => 'Ditolak', 'closed' => 'Ditutup'];
                     @endphp
                     <tr>
-                        <td>{{ $job->title }}</td>
-                        <td><x-badge>{{ $statusLabels[$job->status] ?? $job->status }}</x-badge></td>
-                        <td>{{ $job->applications_count }}</td>
-                        <td>
+                        <td class="align-top wrap-anywhere">{{ $job->title }}</td>
+                        <td class="align-top">
+                            <x-badge class="max-w-full whitespace-normal wrap-anywhere">{{ $statusLabels[$job->status] ?? $job->status }}</x-badge>
+                        </td>
+                        <td class="align-top">{{ $job->applications_count }}</td>
+                        <td class="align-top">
                             <div class="flex flex-wrap gap-2">
                                 @if (in_array($job->status, ['draft', 'rejected'], true) && $job->applications_count === 0)
                                     <x-button href="{{ route('hr.lowongan.edit', $job) }}" variant="secondary">Ubah</x-button>
