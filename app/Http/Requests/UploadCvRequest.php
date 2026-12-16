@@ -18,6 +18,8 @@ class UploadCvRequest extends FormRequest
                 'required',
                 'file',
                 'max:5120',
+                'extensions:pdf',
+                'mimes:pdf',
                 'mimetypes:application/pdf',
             ],
         ];
@@ -29,6 +31,8 @@ class UploadCvRequest extends FormRequest
             'cv.required' => 'Berkas CV wajib dipilih.',
             'cv.file' => 'Berkas CV tidak valid.',
             'cv.max' => 'Ukuran CV melebihi 5 MB.',
+            'cv.extensions' => 'Hanya berkas berekstensi PDF yang diizinkan.',
+            'cv.mimes' => 'Hanya berkas PDF yang diizinkan.',
             'cv.mimetypes' => 'Hanya PDF yang diizinkan.',
         ];
     }

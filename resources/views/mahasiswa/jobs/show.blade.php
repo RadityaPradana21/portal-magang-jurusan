@@ -6,7 +6,7 @@
 @section('content')
     <p class="mb-4 text-sm"><a href="{{ route('mahasiswa.lowongan.index') }}" class="font-semibold text-primary hover:underline">&larr; Kembali ke Lowongan</a></p>
 
-    <x-card title="{{ $job->title }}" class="max-w-3xl">
+    <x-card :title="$job->title" class="max-w-3xl">
         <div class="mb-6 flex flex-wrap items-center gap-3">
             <x-badge>{{ ucfirst($job->type) }}</x-badge>
             <span class="text-sm font-semibold text-ink-soft">{{ $job->company->name }}</span>

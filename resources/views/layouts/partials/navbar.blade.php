@@ -6,6 +6,16 @@
         ? $user->company?->getAttribute('verification_status')
         : null;
 
+    if (! $user && request()->routeIs('home')) {
+        $items = [
+            ['label' => 'Beranda', 'route' => 'home'],
+            ['label' => 'Tentang', 'href' => '#tentang'],
+            ['label' => 'Fitur', 'href' => '#fitur'],
+            ['label' => 'Login', 'route' => 'login'],
+            ['label' => 'Daftar', 'route' => 'register'],
+        ];
+    }
+
     if ($user?->role === 'hr' && $companyVerificationStatus !== 'verified') {
         $items = array_values(array_filter(
             $items,
@@ -36,9 +46,9 @@
 
         <nav id="site-nav" aria-label="Menu utama" class="hidden w-full flex-col gap-2 border-t border-line pt-3 md:flex md:w-auto md:flex-row md:items-center md:gap-1 md:border-0 md:pt-0">
             @foreach ($items as $item)
-                @continue(! $router::has($item['route']))
-                @php $active = request()->routeIs($item['match'] ?? $item['route']); @endphp
-                <a href="{{ route($item['route']) }}" @if ($active) aria-current="page" @endif
+                @continue(! isset($item['href']) && ! $router::has($item['route']))
+                @php $active = isset($item['route']) && request()->routeIs($item['match'] ?? $item['route']); @endphp
+                <a href="{{ $item['href'] ?? route($item['route']) }}" @if ($active) aria-current="page" @endif
                     @class([
                         'rounded-lg px-3 py-2 text-sm font-semibold transition-colors',
                         'bg-primary text-on-primary' => $active,

@@ -16,6 +16,8 @@ use App\Services\AuditLogger;
 use App\Services\UploadScanner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class MahasiswaController extends Controller
 {
@@ -53,7 +55,7 @@ class MahasiswaController extends Controller
         return back()->with('success', 'Profil berhasil disimpan.');
     }
 
-    public function uploadCv(UploadCvRequest $request)
+    public function uploadCv(UploadCvRequest $request, UploadScanner $scanner)
     {
         $file = $request->file('cv');
         $storedName = bin2hex(random_bytes(20));
@@ -73,19 +75,40 @@ class MahasiswaController extends Controller
         $file->move(dirname($absolutePath), basename($absolutePath));
         $header = file_get_contents($absolutePath, false, null, 0, 5);
         if ($header !== '%PDF-') {
-            @unlink($absolutePath);
+            $this->discardUploadedCv($absolutePath);
+            AuditLogger::log('cv.upload.rejected', $request);
+
             return back()->withErrors(['cv' => 'Isi berkas bukan PDF yang valid.']);
         }
 
-        $scanStatus = (new UploadScanner())->scan($absolutePath);
-        if ($scanStatus === UploadScanner::INFECTED) {
-            @unlink($absolutePath);
-            return back()->withErrors(['cv' => 'Berkas tidak aman dan ditolak.']);
+        try {
+            $scanStatus = $scanner->scan($absolutePath);
+        } catch (\Throwable $exception) {
+            $this->discardUploadedCv($absolutePath);
+            Log::error('cv.scan_failed', ['exception' => $exception::class]);
+            AuditLogger::log('cv.upload.rejected', $request, detail: ['scan_status' => UploadScanner::ERROR]);
+
+            return back()->withErrors(['cv' => 'Berkas tidak dapat dipindai. Silakan coba lagi.']);
         }
+
+        if ($scanStatus !== UploadScanner::CLEAN) {
+            $this->discardUploadedCv($absolutePath);
+            AuditLogger::log('cv.upload.rejected', $request, detail: ['scan_status' => $scanStatus]);
+
+            $message = $scanStatus === UploadScanner::INFECTED
+                ? 'Berkas tidak aman dan ditolak.'
+                : 'Berkas tidak dapat dipindai. Silakan coba lagi.';
+
+            return back()->withErrors(['cv' => $message]);
+        }
+
+        $originalName = basename(str_replace('\\', '/', $file->getClientOriginalName()));
+        $originalName = preg_replace('/[\x00-\x1F\x7F]/', '', $originalName) ?? '';
+        $originalName = mb_substr($originalName, 0, 255);
 
         $cv = new Cv();
         $cv->user_id = $request->user()->id;
-        $cv->original_name = $file->getClientOriginalName();
+        $cv->original_name = $originalName !== '' ? $originalName : 'CV.pdf';
         $cv->stored_name = $storedName.'.pdf';
         $cv->mime = 'application/pdf';
         $cv->size_bytes = $file->getSize();
@@ -101,8 +124,16 @@ class MahasiswaController extends Controller
 
     public function jobs(Request $request)
     {
-        $search = trim((string) $request->query('q', ''));
-        $type = $request->query('type');
+        $querySearch = $request->query('q');
+        $search = is_string($querySearch) ? trim($querySearch) : '';
+        if (mb_strlen($search) > 500) {
+            throw ValidationException::withMessages([
+                'q' => 'Kata kunci pencarian tidak boleh lebih dari 500 karakter.',
+            ]);
+        }
+
+        $queryType = $request->query('type');
+        $type = is_string($queryType) ? $queryType : null;
 
         $jobs = JobPosting::query()
             ->with('company')
@@ -310,6 +341,13 @@ class MahasiswaController extends Controller
     public function deleteAccountForm(Request $request)
     {
         return view('mahasiswa.delete-account');
+    }
+
+    private function discardUploadedCv(string $absolutePath): void
+    {
+        if (is_file($absolutePath) && ! @unlink($absolutePath)) {
+            Log::error('cv.upload_cleanup_failed');
+        }
     }
 
     private function ensureJobCanReceiveApplication(JobPosting $job): void

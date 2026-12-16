@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-final class UploadScanner
+class UploadScanner
 {
     public const CLEAN = 'clean';
     public const INFECTED = 'infected';

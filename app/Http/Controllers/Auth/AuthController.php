@@ -50,15 +50,29 @@ class AuthController extends Controller
             ]);
         }
 
-        RateLimiter::clear($key);
-        $request->session()->regenerate();
-        AuditLogger::log('login.success', $request, userId: (int) Auth::id());
-
-        $dashboardRoute = match ($request->user()->role) {
+        $dashboardRoutes = [
             'admin' => 'admin.dashboard',
             'hr' => 'hr.dashboard',
             'mahasiswa' => 'mahasiswa.dashboard',
-        };
+        ];
+        $role = $request->user()?->role;
+        $dashboardRoute = $role === null ? null : ($dashboardRoutes[$role] ?? null);
+
+        if ($dashboardRoute === null) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            RateLimiter::hit($key, 900);
+            AuditLogger::log('login.failed', $request);
+
+            throw ValidationException::withMessages([
+                'email' => 'Email atau kata sandi tidak sesuai.',
+            ]);
+        }
+
+        RateLimiter::clear($key);
+        $request->session()->regenerate();
+        AuditLogger::log('login.success', $request, userId: (int) Auth::id());
 
         return redirect()->intended(route($dashboardRoute));
     }
