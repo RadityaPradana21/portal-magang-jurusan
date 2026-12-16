@@ -29,7 +29,7 @@ class JobPostingRequest extends FormRequest
         return [
             'title.required' => 'Judul Lowongan wajib diisi.',
             'title.string' => 'Judul Lowongan harus berupa teks.',
-            'title.max' => 'Judul Lowongan maksimal 160 karakter.',
+            'title.max' => 'Judul Lowongan maksimal 160 karakter. Kurangi jumlah karakter sebelum menyimpan.',
         ];
     }
 }

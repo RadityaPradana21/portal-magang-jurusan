@@ -21,6 +21,7 @@ class HrJobBlackBoxRegressionTest extends TestCase
         $this->actingAs($hr)
             ->get(route('hr.lowongan.create'))
             ->assertOk()
+            ->assertSee('Judul Lowongan (maksimal 160 karakter)')
             ->assertSee('name="title"', false)
             ->assertSee('maxlength="160"', false)
             ->assertSee('name="type"', false)
@@ -56,7 +57,7 @@ class HrJobBlackBoxRegressionTest extends TestCase
             ])
             ->assertRedirect(route('hr.lowongan.create'))
             ->assertSessionHasErrors([
-                'title' => 'Judul Lowongan maksimal 160 karakter.',
+                'title' => 'Judul Lowongan maksimal 160 karakter. Kurangi jumlah karakter sebelum menyimpan.',
             ]);
 
         $this->assertDatabaseMissing('job_postings', ['title' => $title161]);
