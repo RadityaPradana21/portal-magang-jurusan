@@ -56,10 +56,14 @@ class SecurityRegressionTest extends TestCase
     {
         $student = $this->createUser('mahasiswa');
         $hr = $this->createUser('hr');
+        $job = $this->createJob($this->createCompany($hr), 'Lowongan HR Rahasia '.$hr->id);
+        $auditAction = 'admin.audit.private.'.$hr->id;
+        AuditLogger::log($auditAction, userId: $hr->id);
 
         $this->actingAs($student)->get(route('admin.mitra.index'))->assertForbidden();
-        $this->get(route('hr.lowongan.index'))->assertForbidden();
-        $this->actingAs($hr)->get(route('admin.audit.index'))->assertForbidden();
+        $this->get('/hr/lowongan')->assertForbidden()->assertDontSee($job->title);
+        $this->actingAs($hr)->get('/admin/audit')->assertForbidden()->assertDontSee($auditAction);
+        $this->get(route('admin.audit.index'))->assertForbidden();
     }
 
     public function test_weak_registration_passwords_are_rejected(): void

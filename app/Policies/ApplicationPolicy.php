@@ -41,6 +41,7 @@ class ApplicationPolicy
             && $application->cv !== null
             && $application->cv->user_id === $application->user_id
             && $application->cv->scan_status === 'clean'
-            && $application->cv->deleted_at === null;
+            && $application->cv->deleted_at === null
+            && $application->status !== 'withdrawn';
     }
 }

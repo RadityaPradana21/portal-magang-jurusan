@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Application;
 use App\Models\Company;
+use App\Models\Cv;
 use App\Models\JobPosting;
+use App\Models\StudentProfile;
 use App\Models\User;
+use App\Services\UploadScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -114,6 +117,78 @@ class HrJobBlackBoxRegressionTest extends TestCase
         $this->delete(route('hr.lowongan.destroy', $job))->assertForbidden();
         $this->patch(route('hr.lowongan.close', $job))->assertForbidden();
         $this->assertDatabaseHas('job_postings', ['id' => $job->id, 'status' => 'pending_review']);
+    }
+
+    public function test_hr_can_view_own_applicants_and_sensitive_profile_is_only_shown_after_shortlisting(): void
+    {
+        [$hr, $company] = $this->createVerifiedHr();
+        $job = $this->createJob($company, 'published');
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        StudentProfile::create([
+            'user_id' => $student->id,
+            'nim' => '22123456789',
+            'phone' => '081234567890',
+            'prodi' => 'Sistem Informasi',
+            'angkatan' => 2024,
+        ]);
+        $application = Application::create([
+            'job_id' => $job->id,
+            'user_id' => $student->id,
+            'cover_note' => 'Catatan lamaran uji.',
+            'status' => 'submitted',
+        ]);
+
+        $this->actingAs($hr)
+            ->get(route('hr.lowongan.pelamar.index', $job))
+            ->assertOk()
+            ->assertSee($job->title)
+            ->assertSee($student->name)
+            ->assertSee('••••')
+            ->assertDontSee('22123456789')
+            ->assertDontSee('081234567890');
+
+        $this->get(route('hr.pelamar.show', $application))
+            ->assertOk()
+            ->assertSee('name="status"', false)
+            ->assertSee('Catatan lamaran uji.')
+            ->assertSee('••••')
+            ->assertDontSee('22123456789')
+            ->assertDontSee('081234567890');
+
+        $application->update(['status' => 'shortlisted']);
+        $this->get(route('hr.pelamar.show', $application))
+            ->assertOk()
+            ->assertSee('22123456789')
+            ->assertSee('081234567890');
+
+        $cv = Cv::create([
+            'user_id' => $student->id,
+            'original_name' => 'cv-uji.pdf',
+            'stored_name' => str_repeat('a', 40),
+            'mime' => 'application/pdf',
+            'size_bytes' => 16,
+            'sha256' => hash('sha256', 'synthetic test file'),
+            'scan_status' => UploadScanner::CLEAN,
+            'uploaded_at' => now(),
+        ]);
+        $application->update(['cv_id' => $cv->id, 'status' => 'withdrawn']);
+
+        $this->get(route('hr.pelamar.show', $application))
+            ->assertOk()
+            ->assertDontSee('Unduh CV')
+            ->assertDontSee('name="status"', false);
+        $this->get(route('hr.pelamar.cv', $application))->assertForbidden();
+    }
+
+    public function test_hr_applicant_list_shows_an_empty_state(): void
+    {
+        [$hr, $company] = $this->createVerifiedHr();
+        $job = $this->createJob($company, 'published');
+
+        $this->actingAs($hr)
+            ->get(route('hr.lowongan.pelamar.index', $job))
+            ->assertOk()
+            ->assertSee('Belum ada Pelamar untuk Lowongan ini.');
     }
 
     /**

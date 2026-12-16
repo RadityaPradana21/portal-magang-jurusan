@@ -18,6 +18,7 @@ Route::patch('/lowongan/{job}/setujui', [AdminController::class, 'approveJob'])-
 Route::patch('/lowongan/{job}/tolak', [AdminController::class, 'rejectJob'])->name('lowongan.reject');
 Route::patch('/lowongan/{job}/tutup', [AdminController::class, 'closeJob'])->name('lowongan.close');
 
-Route::get('/audit-log', [AdminController::class, 'auditLogs'])->name('audit.index');
+Route::get('/audit', [AdminController::class, 'auditLogs'])->name('audit.index');
+Route::get('/audit-log', [AdminController::class, 'auditLogs'])->name('audit.legacy');
 Route::get('/review-akses', [AdminController::class, 'accessReview'])->name('access-review.index');
 Route::post('/review-akses/{user}', [AdminController::class, 'markAccessReviewed'])->name('access-review.mark');
