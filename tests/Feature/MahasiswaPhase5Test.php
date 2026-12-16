@@ -49,6 +49,18 @@ class MahasiswaPhase5Test extends TestCase
 
         $this->actingAs($student)
             ->post(route('mahasiswa.cv.store'), [
+                'cv' => UploadedFile::fake()->create(
+                    'cv.docx',
+                    10,
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                ),
+            ])
+            ->assertSessionHasErrors([
+                'cv' => 'Hanya berkas berekstensi PDF yang diizinkan.',
+            ]);
+
+        $this->actingAs($student)
+            ->post(route('mahasiswa.cv.store'), [
                 'cv' => UploadedFile::fake()->createWithContent('cv.php', "%PDF-1.4\nfile uji"),
             ])
             ->assertSessionHasErrors('cv');
@@ -77,7 +89,92 @@ class MahasiswaPhase5Test extends TestCase
         $this->assertDatabaseHas('cvs', ['user_id' => $student->id]);
     }
 
-    public function test_upload_is_rejected_when_the_scanner_cannot_scan_the_pdf(): void
+    public function test_cv_upload_records_size_after_moving_the_temporary_file(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'cv-upload-');
+        $this->assertNotFalse($temporaryPath);
+        file_put_contents($temporaryPath, $this->pdfContent(128));
+
+        $pdf = new UploadedFile($temporaryPath, 'cv.pdf', 'application/pdf', UPLOAD_ERR_OK, true);
+        $scannedPath = null;
+        $this->mockScannerResult(UploadScanner::CLEAN, $scannedPath);
+
+        try {
+            $this->actingAs($student)
+                ->post(route('mahasiswa.cv.store'), ['cv' => $pdf])
+                ->assertRedirect();
+
+            $cv = Cv::where('user_id', $student->id)->firstOrFail();
+            $this->assertSame(128, $cv->size_bytes);
+            $this->assertFileDoesNotExist($temporaryPath);
+        } finally {
+            $this->removeTestUpload($scannedPath);
+            if (is_file($temporaryPath)) {
+                unlink($temporaryPath);
+            }
+        }
+    }
+
+    public function test_upload_at_the_exact_five_megabyte_limit_is_stored(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $scannedPath = null;
+        $this->mockScannerResult(UploadScanner::CLEAN, $scannedPath);
+
+        try {
+            $this->actingAs($student)
+                ->post(route('mahasiswa.cv.store'), [
+                    'cv' => UploadedFile::fake()->createWithContent('cv-batas.pdf', $this->pdfContent(5242880)),
+                ])
+                ->assertRedirect();
+
+            $cv = Cv::where('user_id', $student->id)->firstOrFail();
+            $this->assertSame(5242880, $cv->size_bytes);
+            $this->assertSame(UploadScanner::CLEAN, $cv->scan_status);
+            $this->assertFileExists(storage_path('app/private/cv/'.$cv->stored_name));
+        } finally {
+            $this->removeTestUpload($scannedPath);
+        }
+    }
+
+    public function test_empty_pdf_is_rejected_with_a_clear_validation_message(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $this->mock(UploadScanner::class, function ($mock): void {
+            $mock->shouldNotReceive('scan');
+        });
+
+        $this->actingAs($student)
+            ->post(route('mahasiswa.cv.store'), [
+                'cv' => UploadedFile::fake()->createWithContent('kosong.pdf', ''),
+            ])
+            ->assertSessionHasErrors([
+                'cv' => 'Berkas CV kosong atau tidak valid.',
+            ]);
+
+        $this->assertDatabaseMissing('cvs', ['user_id' => $student->id]);
+    }
+
+    public function test_plain_text_renamed_to_pdf_is_rejected(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $this->mock(UploadScanner::class, function ($mock): void {
+            $mock->shouldNotReceive('scan');
+        });
+
+        $this->actingAs($student)
+            ->post(route('mahasiswa.cv.store'), [
+                'cv' => UploadedFile::fake()->createWithContent('palsu.pdf', 'ini bukan berkas PDF'),
+            ])
+            ->assertSessionHasErrors([
+                'cv' => 'Isi berkas bukan PDF yang valid.',
+            ]);
+
+        $this->assertDatabaseMissing('cvs', ['user_id' => $student->id]);
+    }
+
+    public function test_upload_is_stored_but_unusable_when_the_scanner_cannot_scan_the_pdf(): void
     {
         $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
         $scannedPath = null;
@@ -88,13 +185,38 @@ class MahasiswaPhase5Test extends TestCase
                 ->post(route('mahasiswa.cv.store'), [
                     'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\nfile uji"),
                 ])
-                ->assertSessionHasErrors([
-                    'cv' => 'Berkas tidak dapat dipindai. Silakan coba lagi.',
-                ]);
+                ->assertSessionHas('success', 'CV berhasil disimpan, tetapi belum dapat dipindai. CV belum bisa digunakan untuk melamar.');
 
-            $this->assertDatabaseMissing('cvs', ['user_id' => $student->id]);
+            $cv = Cv::where('user_id', $student->id)->firstOrFail();
+            $this->assertSame(UploadScanner::ERROR, $cv->scan_status);
             $this->assertNotNull($scannedPath);
-            $this->assertFileDoesNotExist($scannedPath);
+            $this->assertFileExists($scannedPath);
+            $this->get(route('mahasiswa.profil.edit'))
+                ->assertOk()
+                ->assertSee('Belum aman');
+
+            $hr = User::factory()->create(['role' => 'hr', 'status' => 'active']);
+            $company = Company::create([
+                'user_id' => $hr->id,
+                'name' => 'PT Uji',
+                'verification_status' => 'verified',
+            ]);
+            $job = JobPosting::create([
+                'company_id' => $company->id,
+                'title' => 'Lowongan Uji',
+                'type' => 'magang',
+                'description' => 'Deskripsi',
+                'status' => 'published',
+            ]);
+            $application = Application::create([
+                'job_id' => $job->id,
+                'user_id' => $student->id,
+                'cv_id' => $cv->id,
+                'status' => 'submitted',
+            ]);
+            $this->actingAs($hr)
+                ->get(route('hr.pelamar.cv', $application))
+                ->assertForbidden();
         } finally {
             $this->removeTestUpload($scannedPath);
         }
@@ -147,6 +269,8 @@ class MahasiswaPhase5Test extends TestCase
     public function test_scanner_exception_rejects_upload_logs_safely_and_removes_file(): void
     {
         $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $directory = storage_path('app/private/cv');
+        $filesBefore = is_dir($directory) ? (glob($directory.'/*') ?: []) : [];
         $scannedPath = null;
         $failure = new \RuntimeException('synthetic scanner failure detail');
         $this->mockScannerResult($failure, $scannedPath);
@@ -350,19 +474,46 @@ class MahasiswaPhase5Test extends TestCase
 
     public function test_private_cv_cannot_be_fetched_from_a_direct_storage_url(): void
     {
-        $storedName = bin2hex(random_bytes(20)).'.pdf';
-        $path = storage_path('app/private/cv/'.$storedName);
-        if (! is_dir(dirname($path))) {
-            mkdir(dirname($path), 0700, true);
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $otherStudent = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        $storedNames = [
+            $student->id => bin2hex(random_bytes(20)).'.pdf',
+            $otherStudent->id => bin2hex(random_bytes(20)).'.pdf',
+        ];
+        $paths = [];
+        $directory = storage_path('app/private/cv');
+        if (! is_dir($directory)) {
+            mkdir($directory, 0700, true);
         }
-        file_put_contents($path, "%PDF-1.4\nprivate test");
+        foreach ($storedNames as $userId => $storedName) {
+            $path = storage_path('app/private/cv/'.$storedName);
+            $paths[] = $path;
+            file_put_contents($path, "%PDF-1.4\nprivate test");
+            Cv::create([
+                'user_id' => $userId,
+                'original_name' => 'cv.pdf',
+                'stored_name' => $storedName,
+                'mime' => 'application/pdf',
+                'size_bytes' => filesize($path),
+                'sha256' => hash_file('sha256', $path),
+                'scan_status' => 'clean',
+                'uploaded_at' => now(),
+            ]);
+        }
 
         try {
-            $response = $this->get('/storage/cv/'.$storedName);
-            $this->assertContains($response->getStatusCode(), [403, 404]);
+            $this->actingAs($student);
+            foreach ($storedNames as $userId => $storedName) {
+                $cv = Cv::where('user_id', $userId)->firstOrFail();
+                $this->get('/mahasiswa/cv/'.$cv->id)->assertNotFound();
+                $this->assertContains($this->get('/storage/cv/'.$storedName)->getStatusCode(), [403, 404]);
+                $this->assertContains($this->get('/storage/app/private/cv/'.$storedName)->getStatusCode(), [403, 404]);
+            }
         } finally {
-            if (is_file($path)) {
-                unlink($path);
+            foreach ($paths as $path) {
+                if (is_file($path)) {
+                    unlink($path);
+                }
             }
         }
     }
@@ -517,5 +668,13 @@ class MahasiswaPhase5Test extends TestCase
         if ($path !== null && is_file($path)) {
             unlink($path);
         }
+    }
+
+    private function pdfContent(int $size): string
+    {
+        $header = "%PDF-1.4\n";
+        $footer = "\n%%EOF\n";
+
+        return $header.str_repeat('x', $size - strlen($header) - strlen($footer)).$footer;
     }
 }

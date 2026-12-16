@@ -58,13 +58,20 @@ class MahasiswaController extends Controller
     public function uploadCv(UploadCvRequest $request, UploadScanner $scanner)
     {
         $file = $request->file('cv');
+        $sizeBytes = $file->getSize();
         $storedName = bin2hex(random_bytes(20));
         $mime = (string) $file->getMimeType();
         $absolutePath = storage_path('app/private/cv/'.$storedName.'.pdf');
 
-        if (! str_starts_with($mime, 'application/pdf')
-            || $file->getSize() === 0
-            || $file->getSize() > 5242880) {
+        if ($sizeBytes === 0) {
+            return back()->withErrors(['cv' => 'Berkas CV kosong atau tidak valid.']);
+        }
+
+        if ($sizeBytes > 5242880) {
+            return back()->withErrors(['cv' => 'Ukuran CV melebihi 5 MB.']);
+        }
+
+        if ($mime !== 'application/pdf') {
             return back()->withErrors(['cv' => 'Berkas PDF tidak valid.']);
         }
 
@@ -91,15 +98,22 @@ class MahasiswaController extends Controller
             return back()->withErrors(['cv' => 'Berkas tidak dapat dipindai. Silakan coba lagi.']);
         }
 
-        if ($scanStatus !== UploadScanner::CLEAN) {
+        if ($scanStatus === UploadScanner::INFECTED) {
             $this->discardUploadedCv($absolutePath);
             AuditLogger::log('cv.upload.rejected', $request, detail: ['scan_status' => $scanStatus]);
 
-            $message = $scanStatus === UploadScanner::INFECTED
-                ? 'Berkas tidak aman dan ditolak.'
-                : 'Berkas tidak dapat dipindai. Silakan coba lagi.';
+            return back()->withErrors(['cv' => 'Berkas tidak aman dan ditolak.']);
+        }
 
-            return back()->withErrors(['cv' => $message]);
+        if (! in_array($scanStatus, [UploadScanner::CLEAN, UploadScanner::ERROR], true)) {
+            $this->discardUploadedCv($absolutePath);
+            AuditLogger::log('cv.upload.rejected', $request, detail: ['scan_status' => $scanStatus]);
+
+            return back()->withErrors(['cv' => 'Berkas tidak dapat dipindai. Silakan coba lagi.']);
+        }
+
+        if ($scanStatus === UploadScanner::ERROR) {
+            Log::warning('cv.scan_unavailable');
         }
 
         $originalName = basename(str_replace('\\', '/', $file->getClientOriginalName()));
@@ -111,15 +125,25 @@ class MahasiswaController extends Controller
         $cv->original_name = $originalName !== '' ? $originalName : 'CV.pdf';
         $cv->stored_name = $storedName.'.pdf';
         $cv->mime = 'application/pdf';
-        $cv->size_bytes = $file->getSize();
+        $cv->size_bytes = $sizeBytes;
         $cv->sha256 = hash_file('sha256', $absolutePath);
         $cv->scan_status = $scanStatus;
         $cv->uploaded_at = now();
         $cv->save();
 
-        AuditLogger::log('cv.upload', $request, entityType: 'cv', entityId: $cv->id);
+        AuditLogger::log(
+            'cv.upload',
+            $request,
+            entityType: 'cv',
+            entityId: $cv->id,
+            detail: ['scan_status' => $scanStatus],
+        );
 
-        return back()->with('success', 'CV berhasil diunggah.');
+        $message = $scanStatus === UploadScanner::ERROR
+            ? 'CV berhasil disimpan, tetapi belum dapat dipindai. CV belum bisa digunakan untuk melamar.'
+            : 'CV berhasil diunggah.';
+
+        return back()->with('success', $message);
     }
 
     public function jobs(Request $request)

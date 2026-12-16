@@ -119,6 +119,43 @@ class HrJobBlackBoxRegressionTest extends TestCase
         $this->assertDatabaseHas('job_postings', ['id' => $job->id, 'status' => 'pending_review']);
     }
 
+    public function test_hr_cannot_edit_or_view_applicants_for_another_companys_job(): void
+    {
+        [$hr1, $company1] = $this->createVerifiedHr();
+        [, $company2] = $this->createVerifiedHr();
+        $ownJob = $this->createJob($company1, 'draft');
+        $otherJob = $this->createJob($company2, 'draft');
+        $student = User::factory()->create(['role' => 'mahasiswa', 'status' => 'active']);
+        Application::create([
+            'job_id' => $otherJob->id,
+            'user_id' => $student->id,
+            'status' => 'submitted',
+        ]);
+
+        $this->actingAs($hr1)
+            ->get(route('hr.lowongan.edit', $ownJob))
+            ->assertOk();
+        $this->get(route('hr.lowongan.pelamar.index', $ownJob))->assertOk();
+        $this->get(route('hr.lowongan.edit', $otherJob))->assertNotFound();
+        $this->get(route('hr.lowongan.pelamar.index', $otherJob))->assertNotFound();
+        $this->put(route('hr.lowongan.update', $otherJob), [
+            'title' => 'Judul yang tidak berhak diubah',
+            'type' => 'magang',
+            'location' => 'Bandung',
+            'description' => 'Perubahan tidak boleh tersimpan.',
+        ])->assertNotFound();
+
+        $this->assertDatabaseHas('job_postings', [
+            'id' => $otherJob->id,
+            'company_id' => $company2->id,
+            'title' => $otherJob->title,
+        ]);
+        $this->assertDatabaseMissing('job_postings', [
+            'id' => $otherJob->id,
+            'title' => 'Judul yang tidak berhak diubah',
+        ]);
+    }
+
     public function test_hr_can_view_own_applicants_and_sensitive_profile_is_only_shown_after_shortlisting(): void
     {
         [$hr, $company] = $this->createVerifiedHr();

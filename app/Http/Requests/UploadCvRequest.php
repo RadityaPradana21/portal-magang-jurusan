@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 
 class UploadCvRequest extends FormRequest
 {
@@ -15,8 +16,14 @@ class UploadCvRequest extends FormRequest
     {
         return [
             'cv' => [
+                'bail',
                 'required',
                 'file',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value instanceof UploadedFile && $value->getSize() === 0) {
+                        $fail('Berkas CV kosong atau tidak valid.');
+                    }
+                },
                 'max:5120',
                 'extensions:pdf',
                 'mimes:pdf',
